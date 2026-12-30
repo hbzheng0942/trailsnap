@@ -1,5 +1,4 @@
 import { useStore } from '../../../store'
-import { ProGate } from '../../auth/ProGate'
 
 const ROLES: { key: 'hero' | 'secondary' | 'tertiary'; label: string }[] = [
   { key: 'hero', label: 'Hero' },
@@ -42,43 +41,41 @@ export function FontPanel() {
 
       {/* Per-role sliders */}
       {fontVisible && (
-        <ProGate feature="canCustomizeFontSize">
-          <div className="space-y-2">
-            {ROLES.map(({ key, label }) => {
-              const scale = fontSizeScale[key]
-              return (
-                <div
-                  key={key}
-                  className="grid grid-cols-[70px_minmax(0,1fr)_28px] items-center gap-2 text-[10px] font-headline text-on-surface-variant"
-                >
-                  <span>{label}</span>
-                  <input
-                    type="range"
-                    min={0.5}
-                    max={2}
-                    step={0.05}
-                    value={scale}
-                    onChange={(e) => setFontSizeScale(key, Number(e.target.value))}
-                    className="w-full h-1 bg-surface-container-highest accent-primary rounded-full appearance-none cursor-pointer"
-                  />
-                  <span className="text-right text-on-surface font-bold tabular-nums">
-                    {scale.toFixed(1)}×
-                  </span>
-                </div>
-              )
-            })}
-            <button
-              onClick={() => {
-                setFontSizeScale('hero', 1)
-                setFontSizeScale('secondary', 1)
-                setFontSizeScale('tertiary', 1)
-              }}
-              className="text-[9px] font-headline text-on-surface-variant hover:text-on-surface transition-colors"
-            >
-              Reset sizes
-            </button>
-          </div>
-        </ProGate>
+        <div className="space-y-2">
+          {ROLES.map(({ key, label }) => {
+            const scale = fontSizeScale[key]
+            return (
+              <div
+                key={key}
+                className="grid grid-cols-[70px_minmax(0,1fr)_28px] items-center gap-2 text-[10px] font-headline text-on-surface-variant"
+              >
+                <span>{label}</span>
+                <input
+                  type="range"
+                  min={0.5}
+                  max={2}
+                  step={0.05}
+                  value={scale}
+                  onChange={(e) => setFontSizeScale(key, Number(e.target.value))}
+                  className="w-full h-1 bg-surface-container-highest accent-primary rounded-full appearance-none cursor-pointer"
+                />
+                <span className="text-right text-on-surface font-bold tabular-nums">
+                  {scale.toFixed(1)}×
+                </span>
+              </div>
+            )
+          })}
+          <button
+            onClick={() => {
+              setFontSizeScale('hero', 1)
+              setFontSizeScale('secondary', 1)
+              setFontSizeScale('tertiary', 1)
+            }}
+            className="text-[9px] font-headline text-on-surface-variant hover:text-on-surface transition-colors"
+          >
+            Reset sizes
+          </button>
+        </div>
       )}
     </section>
   )

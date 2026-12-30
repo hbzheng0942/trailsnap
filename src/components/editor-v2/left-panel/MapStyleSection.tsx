@@ -3,8 +3,6 @@ import mapboxgl from '../../../lib/maplibre'
 import { useStore } from '../../../store'
 import { MAP_STYLES } from '../../../lib/constants'
 import type { MapStyleId } from '../../../types/canvas'
-import { ProGate } from '../../auth/ProGate'
-import { PRO_ONLY_MAP_STYLES } from '../../../lib/permissions'
 import { setMapLabelsVisible, snapshotPlaceLabelVisibility } from '../../../lib/mapLabels'
 
 export const MAP_STYLE_ORDER: MapStyleId[] = [
@@ -220,29 +218,27 @@ export function MapStyleSection({
           Map Style
         </label>
         <div className="ml-auto shrink-0">
-          <ProGate feature="canToggleMapLabels">
-            <button
-              onClick={() => setMapLabels(!mapLabels)}
-              className={`flex items-center gap-1 rounded px-1.5 py-0.5 text-[9px] font-headline font-bold uppercase tracking-wide transition-colors ${
-                mapLabels
-                  ? 'bg-primary/15 text-primary'
-                  : 'bg-surface-container-high text-on-surface-variant hover:text-on-surface'
-              }`}
-              title={mapLabels ? 'Hide labels' : 'Show labels'}
-            >
-              <span className="material-symbols-outlined" style={{ fontSize: 11 }}>
-                {mapLabels ? 'label' : 'label_off'}
-              </span>
-              Labels
-            </button>
-          </ProGate>
+          <button
+            onClick={() => setMapLabels(!mapLabels)}
+            className={`flex items-center gap-1 rounded px-1.5 py-0.5 text-[9px] font-headline font-bold uppercase tracking-wide transition-colors ${
+              mapLabels
+                ? 'bg-primary/15 text-primary'
+                : 'bg-surface-container-high text-on-surface-variant hover:text-on-surface'
+            }`}
+            title={mapLabels ? 'Hide labels' : 'Show labels'}
+          >
+            <span className="material-symbols-outlined" style={{ fontSize: 11 }}>
+              {mapLabels ? 'label' : 'label_off'}
+            </span>
+            Labels
+          </button>
         </div>
       </div>
 
       <div className="grid grid-cols-3 gap-1.5">
         {stylesToShow.map((id) => {
           const isSelected = mapStyle === id
-          const card = (
+          return (
             <button
               key={id}
               onClick={() => setMapStyle(id)}
@@ -265,12 +261,6 @@ export function MapStyleSection({
                 )}
               </div>
             </button>
-          )
-          if (!PRO_ONLY_MAP_STYLES.includes(id)) return card
-          return (
-            <ProGate key={`pro-${id}`} feature="allowedMapStyles" value={id}>
-              {card}
-            </ProGate>
           )
         })}
       </div>

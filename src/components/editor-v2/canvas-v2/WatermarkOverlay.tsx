@@ -3,7 +3,6 @@ import { useStore } from '../../../store'
 import { STYLE_PRESETS } from '../../../templates/presets'
 import { TEMPLATES } from '../../../templates/templates'
 import type { SportType } from '../../../types/canvas'
-import { usePermissions } from '../../../hooks/usePermissions'
 
 const SPORT_ICONS: Record<SportType, LucideIcon> = {
   cycling: Bike,
@@ -19,12 +18,11 @@ export function WatermarkOverlay() {
   const templateId = useStore((s) => s.templateId)
   const canvasSize = useStore((s) => s.canvasSize)
   const removeWatermark = useStore((s) => s.removeWatermark)
-  const { isPro } = usePermissions()
   const preset = STYLE_PRESETS[stylePresetId]
   const template = TEMPLATES[templateId]
   const color = preset?.typography?.onSurfaceColor ?? '#FFFFFF'
 
-  if (removeWatermark && isPro) return null
+  if (removeWatermark) return null
 
   const position = uploadMode === 'multi'
     ? { x: 0.90, y: 0.965 }

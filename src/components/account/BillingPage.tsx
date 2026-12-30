@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from 'react'
+import { useEffect, useState } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { TopNav } from '../layout/TopNav'
 import { useAuth } from '../../lib/auth/AuthProvider'
@@ -14,21 +14,6 @@ interface BillingOrderRow {
   paid_at: string | null
 }
 
-function planLabel(plan: string | null | undefined): string {
-  switch (plan) {
-    case 'monthly':
-      return 'Monthly Pro'
-    case 'annual':
-      return 'Annual Pro'
-    case 'lifetime':
-      return 'Lifetime Pro'
-    case 'invite_trial':
-      return 'Invite Trial Pro'
-    default:
-      return 'Free'
-  }
-}
-
 function statusClass(status: BillingOrderRow['status']): string {
   if (status === 'paid') return 'text-primary border-primary/35 bg-primary/10'
   if (status === 'pending') return 'text-amber-300 border-amber-400/35 bg-amber-500/10'
@@ -38,13 +23,10 @@ function statusClass(status: BillingOrderRow['status']): string {
 
 export function BillingPage() {
   const navigate = useNavigate()
-  const { user, profile, loading: authLoading, refreshProfile } = useAuth()
+  const { user, loading: authLoading } = useAuth()
   const [orders, setOrders] = useState<BillingOrderRow[]>([])
   const [loadingOrders, setLoadingOrders] = useState(false)
   const [error, setError] = useState<string | null>(null)
-
-  const isPro = profile?.tier === 'pro'
-  const expiry = profile?.subscription_end_at ? new Date(profile.subscription_end_at) : null
 
   useEffect(() => {
     if (!user) return
@@ -81,8 +63,6 @@ export function BillingPage() {
     }
   }, [user])
 
-  const activePlan = useMemo(() => planLabel(profile?.subscription_plan), [profile?.subscription_plan])
-
   if (authLoading) {
     return (
       <div className="min-h-screen overflow-y-auto">
@@ -110,7 +90,7 @@ export function BillingPage() {
       <TopNav />
       <main className="max-w-4xl mx-auto px-6 py-10 space-y-6">
         <div className="flex items-center justify-between">
-          <h1 className="font-headline text-2xl font-bold text-on-surface">Manage Subscription</h1>
+          <h1 className="font-headline text-2xl font-bold text-on-surface">Order History</h1>
           <button
             onClick={() => navigate(-1)}
             className="rounded-md border border-white/15 px-3 py-1.5 text-xs font-headline font-bold text-on-surface-variant hover:text-on-surface hover:bg-white/5"
@@ -118,46 +98,6 @@ export function BillingPage() {
             Back
           </button>
         </div>
-
-        <section className="rounded-xl border border-white/10 bg-surface-container p-5">
-          <div className="grid sm:grid-cols-3 gap-4">
-            <div>
-              <div className="text-[11px] uppercase tracking-wider text-on-surface-variant">Tier</div>
-              <div className={`mt-1 text-lg font-headline font-bold ${isPro ? 'text-primary' : 'text-on-surface'}`}>
-                {isPro ? 'Pro' : 'Free'}
-              </div>
-            </div>
-            <div>
-              <div className="text-[11px] uppercase tracking-wider text-on-surface-variant">Plan</div>
-              <div className="mt-1 text-lg font-headline font-bold text-on-surface">{activePlan}</div>
-            </div>
-            <div>
-              <div className="text-[11px] uppercase tracking-wider text-on-surface-variant">Expires At</div>
-              <div className="mt-1 text-lg font-headline font-bold text-on-surface">
-                {expiry ? expiry.toLocaleString() : 'No expiry'}
-              </div>
-            </div>
-          </div>
-
-          <div className="mt-4 flex flex-wrap gap-2">
-            <button
-              onClick={async () => {
-                await refreshProfile()
-              }}
-              className="rounded-md border border-white/15 px-3 py-2 text-xs font-headline font-bold text-on-surface hover:bg-white/5"
-            >
-              Refresh Status
-            </button>
-            {!isPro && (
-              <button
-                onClick={() => navigate('/')}
-                className="rounded-md border border-primary/35 bg-primary/15 px-3 py-2 text-xs font-headline font-bold text-primary hover:brightness-110"
-              >
-                Upgrade to Pro
-              </button>
-            )}
-          </div>
-        </section>
 
         <section className="rounded-xl border border-white/10 bg-surface-container p-5">
           <div className="mb-3 text-sm font-headline font-bold text-on-surface">Recent Orders</div>

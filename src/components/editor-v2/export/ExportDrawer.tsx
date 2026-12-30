@@ -1,8 +1,6 @@
 import { useState } from 'react'
 import { useStore } from '../../../store'
 import { useExport } from '../../../hooks/useExport'
-import { ProGate } from '../../auth/ProGate'
-import { usePermissions } from '../../../hooks/usePermissions'
 
 type Resolution = 1 | 2 | 3
 type Format = 'png' | 'jpg' | 'webp'
@@ -13,15 +11,12 @@ export function ExportDrawer() {
   const canvasSize = useStore((s) => s.canvasSize)
   const removeWatermark = useStore((s) => s.removeWatermark)
   const setRemoveWatermark = useStore((s) => s.setRemoveWatermark)
-  const { permissions } = usePermissions()
 
   const [resolution, setResolution] = useState<Resolution>(1)
   const [format, setFormat] = useState<Format>('png')
 
   const { isExporting, exportError, downloadCard, copyToClipboard } = useExport()
 
-  const effectiveResolution = Math.min(resolution, permissions.maxResolution) as Resolution
-  const effectiveFormat = permissions.allowedFormats.includes(format) ? format : 'png'
 
   if (!open) return null
 
@@ -68,7 +63,7 @@ export function ExportDrawer() {
             </label>
             <div className="grid grid-cols-3 gap-2">
               {([1, 2, 3] as Resolution[]).map((r) => {
-                const button = (
+                return (
                   <button
                     key={r}
                     onClick={() => setResolution(r)}
@@ -81,16 +76,10 @@ export function ExportDrawer() {
                     {r === 2 ? '2x HD' : `${r}x`}
                   </button>
                 )
-                if (r === 1) return button
-                return (
-                  <ProGate key={`res-${r}`} feature="maxResolution" value={r}>
-                    {button}
-                  </ProGate>
-                )
               })}
             </div>
             <p className="text-[9px] text-on-surface-variant/60 font-headline">
-              {resolutionLabel(effectiveResolution)}
+              {resolutionLabel(resolution)}
             </p>
           </div>
 
@@ -101,7 +90,7 @@ export function ExportDrawer() {
             </label>
             <div className="grid grid-cols-3 gap-2">
               {(['png', 'jpg', 'webp'] as Format[]).map((f) => {
-                const button = (
+                return (
                   <button
                     key={f}
                     onClick={() => setFormat(f)}
@@ -114,12 +103,6 @@ export function ExportDrawer() {
                     {f}
                   </button>
                 )
-                if (f === 'png') return button
-                return (
-                  <ProGate key={`fmt-${f}`} feature="allowedFormats" value={f}>
-                    {button}
-                  </ProGate>
-                )
               })}
             </div>
           </div>
@@ -128,21 +111,19 @@ export function ExportDrawer() {
             <label className="text-[10px] font-headline font-bold uppercase tracking-widest text-on-surface-variant">
               Watermark
             </label>
-            <ProGate feature="canRemoveWatermark">
-              <button
-                onClick={() => setRemoveWatermark(!removeWatermark)}
-                className={`w-full flex items-center justify-between rounded-md border px-3 py-2 text-xs font-headline ${
-                  removeWatermark
-                    ? 'border-primary/50 bg-primary/10 text-primary'
-                    : 'border-white/10 bg-surface-container text-on-surface-variant'
-                }`}
-              >
-                <span>Remove TrailSnap watermark</span>
-                <span className="material-symbols-outlined text-[16px]">
-                  {removeWatermark ? 'toggle_on' : 'toggle_off'}
-                </span>
-              </button>
-            </ProGate>
+            <button
+              onClick={() => setRemoveWatermark(!removeWatermark)}
+              className={`w-full flex items-center justify-between rounded-md border px-3 py-2 text-xs font-headline ${
+                removeWatermark
+                  ? 'border-primary/50 bg-primary/10 text-primary'
+                  : 'border-white/10 bg-surface-container text-on-surface-variant'
+              }`}
+            >
+              <span>Remove TrailSnap watermark</span>
+              <span className="material-symbols-outlined text-[16px]">
+                {removeWatermark ? 'toggle_on' : 'toggle_off'}
+              </span>
+            </button>
           </div>
         </div>
 
@@ -151,7 +132,7 @@ export function ExportDrawer() {
           <button
             onClick={async () => {
               try {
-                await downloadCard(effectiveResolution, effectiveFormat)
+                await downloadCard(resolution, format)
               } catch {
                 // Error is surfaced via useExport.exportError
               }
@@ -164,14 +145,14 @@ export function ExportDrawer() {
             ) : (
               <>
                 <span className="material-symbols-outlined text-lg">download</span>
-                Download {effectiveFormat.toUpperCase()} · {effectiveResolution}x
+                Download {format.toUpperCase()} · {resolution}x
               </>
             )}
           </button>
           <button
             onClick={async () => {
               try {
-                await copyToClipboard(effectiveResolution)
+                await copyToClipboard(resolution)
               } catch {
                 // Error is surfaced via useExport.exportError
               }

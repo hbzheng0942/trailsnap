@@ -11,8 +11,6 @@ import {
   coerceMultiTemplateForEditorMode,
   isMultiTemplateAvailableInMode,
 } from '../../../templates/multiTemplates'
-import { ProGate } from '../../auth/ProGate'
-import { PRO_ONLY_PRESETS } from '../../../lib/permissions'
 import { PresetArtwork } from './PresetArtwork'
 import { getPresetThumbnailBackground } from '../../../templates/presetThumbnailBackground'
 import { resolveStylePreset } from '../../../templates/resolveStylePreset'
@@ -107,20 +105,18 @@ export function MultiLeftPanel() {
             </p>
           </div>
           <div className="ml-auto shrink-0 w-10 h-5">
-            <ProGate feature="canUseAdvancedMode">
-              <button
-                onClick={() => setAdvancedMode(!advancedMode)}
-                className={`relative w-full h-full rounded-full transition-colors ${
-                  advancedMode ? 'bg-primary' : 'bg-surface-container-highest'
+            <button
+              onClick={() => setAdvancedMode(!advancedMode)}
+              className={`relative w-full h-full rounded-full transition-colors ${
+                advancedMode ? 'bg-primary' : 'bg-surface-container-highest'
+              }`}
+            >
+              <div
+                className={`absolute top-0.5 w-4 h-4 rounded-full bg-white shadow transition-transform ${
+                  advancedMode ? 'translate-x-5' : 'translate-x-0.5'
                 }`}
-              >
-                <div
-                  className={`absolute top-0.5 w-4 h-4 rounded-full bg-white shadow transition-transform ${
-                    advancedMode ? 'translate-x-5' : 'translate-x-0.5'
-                  }`}
-                />
-              </button>
-            </ProGate>
+              />
+            </button>
           </div>
         </div>
         {advancedMode && (
@@ -160,7 +156,7 @@ export function MultiLeftPanel() {
             const preset = STYLE_PRESETS[id as StylePresetId]
             const resolvedPreset = resolveStylePreset(preset, 'multi')
             const isSelected = stylePresetId === id
-            const card = (
+            return (
               <button
                 key={id}
                 onClick={() => setStylePreset(id as StylePresetId)}
@@ -183,12 +179,6 @@ export function MultiLeftPanel() {
                   </span>
                 </div>
               </button>
-            )
-            if (!PRO_ONLY_PRESETS.includes(id as StylePresetId)) return card
-            return (
-              <ProGate key={`multi-preset-pro-${id}`} feature="allowedPresets" value={id}>
-                <div className="w-full h-14">{card}</div>
-              </ProGate>
             )
           })}
         </div>

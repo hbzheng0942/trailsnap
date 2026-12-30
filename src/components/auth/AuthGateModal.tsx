@@ -59,7 +59,6 @@ export function AuthGateModal() {
   const [suConfirmPassword, setSuConfirmPassword] = useState('')
   const [showSignUpPassword, setShowSignUpPassword] = useState(false)
   const [showSignUpConfirmPassword, setShowSignUpConfirmPassword] = useState(false)
-  const [suInviteCode, setSuInviteCode] = useState('')
   const [verifyEmail, setVerifyEmail] = useState('')
   const [verifyCode, setVerifyCode] = useState('')
 
@@ -155,7 +154,7 @@ export function AuthGateModal() {
     setError(null)
     setSuccess(null)
     try {
-      await signUpWithEmail(suEmail.trim(), suPassword, suName.trim(), suInviteCode.trim())
+      await signUpWithEmail(suEmail.trim(), suPassword, suName.trim())
       setVerifyEmail(suEmail.trim())
       setMagicEmail(suEmail.trim())
       setVerifyCode('')
@@ -370,18 +369,6 @@ export function AuthGateModal() {
                   {showSignUpConfirmPassword ? 'visibility_off' : 'visibility'}
                 </span>
               </button>
-            </div>
-            <div className="space-y-1.5">
-              <input
-                type="text"
-                value={suInviteCode}
-                onChange={(e) => setSuInviteCode(e.target.value.toUpperCase())}
-                placeholder="Invite code (optional)"
-                className="w-full rounded-lg border border-primary/25 bg-primary/5 px-3 py-2.5 text-sm text-on-surface placeholder:text-on-surface-variant focus:border-primary focus:outline-none"
-              />
-              <p className="text-[10px] text-on-surface-variant">
-                Invite code grants 7-day Pro trial. Claim window ends on 2026-05-24 23:59.
-              </p>
             </div>
             <button
               type="submit"

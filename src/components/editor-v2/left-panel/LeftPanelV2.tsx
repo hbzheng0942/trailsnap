@@ -5,8 +5,6 @@ import { STYLE_PRESETS, STYLE_PRESET_ORDER } from '../../../templates/presets'
 import { MapStyleSection } from './MapStyleSection'
 import { BackgroundSection } from './BackgroundSection'
 import type { TemplateId, StylePresetId } from '../../../templates/types'
-import { ProGate } from '../../auth/ProGate'
-import { PRO_ONLY_PRESETS } from '../../../lib/permissions'
 import { PresetArtwork } from './PresetArtwork'
 import { getPresetThumbnailBackground } from '../../../templates/presetThumbnailBackground'
 import { resolveStylePreset } from '../../../templates/resolveStylePreset'
@@ -74,20 +72,18 @@ export function LeftPanelV2() {
             </p>
           </div>
           <div className="ml-auto shrink-0 w-10 h-5">
-            <ProGate feature="canUseAdvancedMode">
-              <button
-                onClick={() => setAdvancedMode(!advancedMode)}
-                className={`relative w-full h-full rounded-full transition-colors ${
-                  advancedMode ? 'bg-primary' : 'bg-surface-container-highest'
+            <button
+              onClick={() => setAdvancedMode(!advancedMode)}
+              className={`relative w-full h-full rounded-full transition-colors ${
+                advancedMode ? 'bg-primary' : 'bg-surface-container-highest'
+              }`}
+            >
+              <div
+                className={`absolute top-0.5 w-4 h-4 rounded-full bg-white shadow transition-transform ${
+                  advancedMode ? 'translate-x-5' : 'translate-x-0.5'
                 }`}
-              >
-                <div
-                  className={`absolute top-0.5 w-4 h-4 rounded-full bg-white shadow transition-transform ${
-                    advancedMode ? 'translate-x-5' : 'translate-x-0.5'
-                  }`}
-                />
-              </button>
-            </ProGate>
+              />
+            </button>
           </div>
         </div>
         {advancedMode && (
@@ -125,7 +121,7 @@ export function LeftPanelV2() {
             const preset = STYLE_PRESETS[id as StylePresetId]
             const resolvedPreset = resolveStylePreset(preset, 'single')
             const isSelected = stylePresetId === id
-            const card = (
+            return (
               <button
                 key={id}
                 onClick={() => setStylePreset(id as StylePresetId)}
@@ -148,12 +144,6 @@ export function LeftPanelV2() {
                   </span>
                 </div>
               </button>
-            )
-            if (!PRO_ONLY_PRESETS.includes(id as StylePresetId)) return card
-            return (
-              <ProGate key={`preset-pro-${id}`} feature="allowedPresets" value={id}>
-                <div className="w-full h-14">{card}</div>
-              </ProGate>
             )
           })}
         </div>

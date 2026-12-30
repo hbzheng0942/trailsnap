@@ -6,7 +6,6 @@ import { HistoryPage } from './components/history/HistoryPage'
 import { AuthProvider } from './lib/auth/AuthProvider'
 import { dropLegacyIndexedDB } from './lib/migrations/dropLegacyIndexedDB'
 import { AuthGateModal } from './components/auth/AuthGateModal'
-import { UpgradeModal } from './components/auth/UpgradeModal'
 import { BillingPage } from './components/account/BillingPage'
 import { BillingReturnPage } from './components/account/BillingReturnPage'
 
@@ -25,7 +24,6 @@ export default function App() {
           <Route path="/editor/multi" element={<MultiEditorPage />} />
         </Routes>
         <AuthGateModal />
-        <UpgradeModal />
       </BrowserRouter>
     </AuthProvider>
   )

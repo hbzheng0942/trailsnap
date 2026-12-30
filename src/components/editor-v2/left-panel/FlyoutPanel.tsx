@@ -9,8 +9,6 @@ import {
   isMultiTemplateAvailableInMode,
 } from '../../../templates/multiTemplates'
 import type { StylePresetId, TemplateId } from '../../../templates/types'
-import { PRO_ONLY_MAP_STYLES, PRO_ONLY_PRESETS } from '../../../lib/permissions'
-import { ProGate } from '../../auth/ProGate'
 import { MAP_STYLE_ORDER, MapStyleThumb, SHORT_MAP_STYLE_NAMES } from './MapStyleSection'
 import { PresetArtwork } from './PresetArtwork'
 import { getPresetThumbnailBackground } from '../../../templates/presetThumbnailBackground'
@@ -215,7 +213,7 @@ export function FlyoutPanel() {
                   const layoutHint = uploadMode === 'multi'
                     ? (preset.multiLayoutHint ? coerceMultiTemplateForEditorMode(preset.multiLayoutHint, editorMode) : undefined)
                     : preset.layoutHint
-                  const card = (
+                  return (
                     <button
                       key={id}
                       onClick={() => {
@@ -252,12 +250,6 @@ export function FlyoutPanel() {
                       </div>
                     </button>
                   )
-                  if (!PRO_ONLY_PRESETS.includes(id as StylePresetId)) return card
-                  return (
-                    <ProGate key={`flyout-preset-${id}`} feature="allowedPresets" value={id}>
-                      <div className="w-full">{card}</div>
-                    </ProGate>
-                  )
                 })}
               </div>
             </div>
@@ -276,7 +268,7 @@ export function FlyoutPanel() {
               <div className="grid grid-cols-2 gap-3">
                 {mapStyleIds.map((id) => {
                   const isSelected = mapStyle === id
-                  const card = (
+                  return (
                     <button
                       key={id}
                       onClick={() => {
@@ -295,12 +287,6 @@ export function FlyoutPanel() {
                         </div>
                       </div>
                     </button>
-                  )
-                  if (!PRO_ONLY_MAP_STYLES.includes(id)) return card
-                  return (
-                    <ProGate key={`flyout-map-${id}`} feature="allowedMapStyles" value={id}>
-                      <div className="w-full">{card}</div>
-                    </ProGate>
                   )
                 })}
               </div>

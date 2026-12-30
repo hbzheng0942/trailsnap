@@ -5,7 +5,6 @@ import { formatDistance, formatDuration, formatElevation, formatDateTime } from 
 import { useAuth } from '../../lib/auth/AuthProvider'
 import { useSaveDraft } from '../../hooks/useSaveDraft'
 import type { EditorMode } from '../../types/canvas'
-import { usePermissions } from '../../hooks/usePermissions'
 import { useFileUpload } from '../../hooks/useFileUpload'
 
 interface TopNavProps {
@@ -29,12 +28,9 @@ export function TopNav({ showStats = false, onExport }: TopNavProps) {
   const undo = useStore((s) => s.undo)
   const redo = useStore((s) => s.redo)
   const setAuthGateOpen = useStore((s) => s.setAuthGateOpen)
-  const setUpgradeModal = useStore((s) => s.setUpgradeModal)
   const editorMode = useStore((s) => s.editorMode)
   const setEditorMode = useStore((s) => s.setEditorMode)
   const { user, profile, signOut } = useAuth()
-  const { isPro } = usePermissions()
-  const profilePending = !!user && !profile
   const [menuOpen, setMenuOpen] = useState(false)
   const menuRef = useRef<HTMLDivElement>(null)
 
@@ -277,7 +273,7 @@ export function TopNav({ showStats = false, onExport }: TopNavProps) {
           <div ref={menuRef} className="relative">
             <button
               onClick={() => setMenuOpen((v) => !v)}
-              className="flex items-center gap-2 rounded-full border border-white/10 bg-surface-container-highest px-2 py-1.5 hover:border-white/20"
+              className="rounded-full border border-white/10 hover:border-primary/60"
               title={user.email ?? 'Account'}
             >
               <div className="flex h-8 w-8 items-center justify-center overflow-hidden rounded-full bg-primary/20">
@@ -287,17 +283,6 @@ export function TopNav({ showStats = false, onExport }: TopNavProps) {
                   <span className="font-headline text-sm font-bold text-primary">{initial}</span>
                 )}
               </div>
-              <span
-                className={`rounded-full px-2 py-0.5 text-[10px] font-headline font-bold uppercase tracking-wider ${
-                  profilePending
-                    ? 'border border-white/15 bg-white/5 text-on-surface-variant'
-                    : isPro
-                    ? 'border border-primary/35 bg-primary/15 text-primary'
-                    : 'border border-white/15 bg-white/5 text-on-surface-variant'
-                }`}
-              >
-                {profilePending ? '...' : isPro ? 'Pro' : 'Free'}
-              </span>
             </button>
 
             {menuOpen && (
@@ -316,27 +301,6 @@ export function TopNav({ showStats = false, onExport }: TopNavProps) {
                   <span className="material-symbols-outlined text-[16px] text-on-surface-variant">history</span>
                   History
                 </button>
-                {!isPro ? (
-                  <button
-                    onClick={() => {
-                      setMenuOpen(false)
-                      setUpgradeModal(true, 'topnav')
-                    }}
-                    className="mt-1 w-full rounded-md px-3 py-2 text-left text-sm text-primary hover:bg-primary/10"
-                  >
-                    Upgrade to Pro
-                  </button>
-                ) : (
-                  <button
-                    onClick={() => {
-                      setMenuOpen(false)
-                      navigate('/account/billing')
-                    }}
-                    className="mt-1 w-full rounded-md px-3 py-2 text-left text-sm text-on-surface hover:bg-white/5"
-                  >
-                    Manage Subscription
-                  </button>
-                )}
                 <button
                   onMouseDown={async (e) => {
                     e.preventDefault()

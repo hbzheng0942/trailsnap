@@ -27,6 +27,14 @@ Deno.serve(async (req) => {
     })
   }
 
+  // Leave historical orders, portals and webhook reconciliation intact.
+  if (Deno.env.get('TRAILSNAP_ENABLE_CHECKOUT') !== 'true') {
+    return new Response(JSON.stringify({ error: 'All features are open. Checkout is disabled.' }), {
+      status: 410,
+      headers: { ...corsHeaders, 'Content-Type': 'application/json' },
+    })
+  }
+
   try {
     const zpayBase = Deno.env.get('ZPAY_BASE_URL') || 'https://z-pay.cn'
     const zpayPid = Deno.env.get('ZPAY_PID')

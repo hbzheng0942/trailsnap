@@ -64,7 +64,7 @@ export function UploadZone({ onSuccess, onMultiSuccess, onOpenThirdParty }: Uplo
             </div>
             <p className="font-headline text-on-surface font-medium">
               {uploadMode === 'multi'
-                ? 'Drag up to 100 FIT / GPX / TCX / KML / XML files'
+                ? 'Drag multiple FIT / GPX / TCX / KML / XML files'
                 : 'Drag FIT / GPX / TCX / KML / XML file here'}
             </p>
             <p className="text-[12px] text-on-surface-variant mt-2 font-headline uppercase tracking-wider">

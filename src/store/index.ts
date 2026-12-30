@@ -102,14 +102,11 @@ export interface TrailSnapStore {
   selectedWidgetId: string | null
   exportDrawerOpen: boolean
   authGateOpen: boolean
-  upgradeModalOpen: boolean
-  upgradeModalFeature: string | null
   canvasZoom: number
   removeWatermark: boolean
   setSelectedWidget: (id: string | null) => void
   setExportDrawerOpen: (open: boolean) => void
   setAuthGateOpen: (open: boolean) => void
-  setUpgradeModal: (open: boolean, feature?: string | null) => void
   setCanvasZoom: (zoom: number) => void
   setRemoveWatermark: (v: boolean) => void
 
@@ -385,8 +382,6 @@ export const useStore = create<TrailSnapStore>((set) => ({
   selectedWidgetId: null,
   exportDrawerOpen: false,
   authGateOpen: false,
-  upgradeModalOpen: false,
-  upgradeModalFeature: null,
   canvasZoom: 0.5,
   removeWatermark: false,
   flyoutPanel: null,
@@ -394,11 +389,6 @@ export const useStore = create<TrailSnapStore>((set) => ({
   setSelectedWidget: (id) => set({ selectedWidgetId: id }),
   setExportDrawerOpen: (open) => set({ exportDrawerOpen: open }),
   setAuthGateOpen: (open) => set({ authGateOpen: open }),
-  setUpgradeModal: (open, feature = null) =>
-    set({
-      upgradeModalOpen: open,
-      upgradeModalFeature: open ? feature : null,
-    }),
   setCanvasZoom: (zoom) => set({ canvasZoom: zoom }),
   setRemoveWatermark: (v) => set({ removeWatermark: v }),
   setFlyoutPanel: (panel) => set({ flyoutPanel: panel }),

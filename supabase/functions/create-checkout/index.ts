@@ -11,6 +11,14 @@ Deno.serve(async (req) => {
     return new Response('ok', { headers: corsHeaders })
   }
 
+  // Leave historical orders, portals and webhook reconciliation intact.
+  if (Deno.env.get('TRAILSNAP_ENABLE_CHECKOUT') !== 'true') {
+    return new Response(JSON.stringify({ error: 'All features are open. Checkout is disabled.' }), {
+      status: 410,
+      headers: { ...corsHeaders, 'Content-Type': 'application/json' },
+    })
+  }
+
   try {
     const stripeSecret = Deno.env.get('STRIPE_SECRET_KEY')
     const supabaseUrl = Deno.env.get('SUPABASE_URL')

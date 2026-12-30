@@ -4,7 +4,6 @@ import { parseFile } from '../parsers'
 import type { ActivityRecord } from '../types/activitySet'
 import { inferMultiActivityType } from '../lib/sportType'
 import { hashFile } from '../lib/cloud/serialize'
-import { usePermissions } from './usePermissions'
 
 interface UseFileUploadOptions {
   /** Called after a file is successfully parsed. Caller decides navigation. */
@@ -32,9 +31,7 @@ export function useFileUpload({
   const uploadMode = useStore((s) => s.uploadMode)
   const sportType = useStore((s) => s.sportType)
   const sportTypeExplicit = useStore((s) => s.sportTypeExplicit)
-  const activitySet = useStore((s) => s.activitySet)
   const setStylePreset = useStore((s) => s.setStylePreset)
-  const { permissions } = usePermissions()
   const fallbackSportType = sportTypeExplicit ? sportType : undefined
 
   // Single-file: parse → setActivity. State is ephemeral until the user signs in.
@@ -71,29 +68,15 @@ export function useFileUpload({
     async (files: File[], options: { append?: boolean } = {}) => {
       if (files.length === 0) return
 
-      let selectedFiles = files
-      const limit = permissions.multiActivityFileLimit
-      if (limit !== null) {
-        const existingCount = options.append ? (activitySet?.activities.length ?? 0) : 0
-        const remaining = Math.max(limit - existingCount, 0)
-        const tierLabel = limit >= 100 ? 'Pro' : 'Free'
-        if (remaining <= 0) {
-          window.alert(`${tierLabel} supports up to ${limit} activities in Multi mode.`)
-          return
-        }
-        if (selectedFiles.length > remaining) {
-          window.alert(`Multi mode limit is ${limit}. Only the first ${remaining} file(s) were added.`)
-          selectedFiles = selectedFiles.slice(0, remaining)
-        }
-      }
-
       setParseError(null)
       setLoading(true)
-      setParseProgress({ done: 0, total: selectedFiles.length })
+      setParseProgress({ done: 0, total: files.length })
 
       let done = 0
-      const results = await Promise.all(
-        selectedFiles.map(async (file) => {
+      const results: ActivityRecord[] = []
+      // Parse in small batches to bound peak memory for a full year of FIT files.
+      for (let i = 0; i < files.length; i += 4) {
+        const batch = await Promise.all(files.slice(i, i + 4).map(async (file) => {
           const fallbackId = `${file.name}-${file.size}-${file.lastModified}`
           try {
             const [data, hash] = await Promise.all([
@@ -101,7 +84,7 @@ export function useFileUpload({
               hashFile(file).catch(() => fallbackId),
             ])
             done += 1
-            setParseProgress({ done, total: selectedFiles.length })
+            setParseProgress({ done, total: files.length })
             const record: ActivityRecord = {
               id: hash,
               fileName: file.name,
@@ -113,7 +96,7 @@ export function useFileUpload({
             return record
           } catch (err) {
             done += 1
-            setParseProgress({ done, total: selectedFiles.length })
+            setParseProgress({ done, total: files.length })
             const record: ActivityRecord = {
               id: fallbackId,
               fileName: file.name,
@@ -124,12 +107,13 @@ export function useFileUpload({
             }
             return record
           }
-        }),
-      )
+        }))
+        results.push(...batch)
+      }
 
       const anySuccess = results.some((r) => !r.parseError && r.data)
       if (!anySuccess) {
-        setParseError(`All ${selectedFiles.length} file(s) failed to parse.`)
+        setParseError(`All ${files.length} file(s) failed to parse.`)
         setLoading(false)
         setParseProgress(null)
         return
@@ -155,8 +139,6 @@ export function useFileUpload({
       setParseError,
       setParseProgress,
       fallbackSportType,
-      activitySet?.activities.length,
-      permissions.multiActivityFileLimit,
       setStylePreset,
       source,
     ],
@@ -174,8 +156,7 @@ export function useFileUpload({
         }
         handleFile(files[0])
       } else {
-        const capped = files.slice(0, 100)
-        handleFiles(capped)
+        handleFiles(files)
       }
     },
     [handleFile, handleFiles, uploadMode, setParseError],
@@ -194,7 +175,7 @@ export function useFileUpload({
       const files = Array.from((e.target as HTMLInputElement).files ?? [])
       if (files.length === 0) return
       if (uploadMode === 'single') handleFile(files[0])
-      else handleFiles(files.slice(0, 100))
+      else handleFiles(files)
     }
     input.click()
   }, [handleFile, handleFiles, uploadMode])

@@ -1,8 +1,6 @@
 import { useEffect, useMemo, useState } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { TopNav } from '../layout/TopNav'
-import { useAuth } from '../../lib/auth/AuthProvider'
-import { supabase } from '../../lib/supabase'
 
 function extractRelayQuery(search: string): string | null {
   if (!search) return null
@@ -24,7 +22,6 @@ function getBaseUrl(): string | null {
 
 export function BillingReturnPage() {
   const navigate = useNavigate()
-  const { user, refreshProfile } = useAuth()
   const [status, setStatus] = useState<'syncing' | 'ok' | 'failed'>('syncing')
   const [message, setMessage] = useState('Processing payment result…')
 
@@ -37,7 +34,7 @@ export function BillingReturnPage() {
       const baseUrl = getBaseUrl()
       if (!baseUrl || !query) {
         setStatus('failed')
-        setMessage('Missing payment parameters. Check order status in Billing page.')
+        setMessage('Missing payment parameters. Check order status in order history.')
         return
       }
 
@@ -51,32 +48,12 @@ export function BillingReturnPage() {
 
         if (resp.ok && text === 'success') {
           setStatus('ok')
-          setMessage('Payment confirmed. Finalizing Pro status…')
-
-          const deadline = Date.now() + 10000
-          while (Date.now() < deadline) {
-            await refreshProfile()
-            if (user) {
-              const { data } = await supabase
-                .from('profiles')
-                .select('tier')
-                .eq('id', user.id)
-                .maybeSingle()
-              if (data?.tier === 'pro') {
-                setMessage('Payment synced. Redirecting…')
-                setTimeout(() => navigate('/'), 400)
-                return
-              }
-            }
-            await new Promise((resolve) => setTimeout(resolve, 300))
-          }
-
-          setMessage('Payment synced. Open Billing page to verify current status.')
+          setMessage('Payment confirmed. You can review it in your order history.')
           return
         }
 
         setStatus('failed')
-        setMessage(text || 'Payment callback failed. Open Billing page and refresh status.')
+        setMessage(text || 'Payment callback failed. Open order history and refresh status.')
       } catch (err) {
         if (!cancelled) {
           setStatus('failed')
@@ -90,7 +67,7 @@ export function BillingReturnPage() {
     return () => {
       cancelled = true
     }
-  }, [navigate, query, refreshProfile, user])
+  }, [query])
 
   return (
     <div className="min-h-screen overflow-y-auto">
@@ -106,7 +83,7 @@ export function BillingReturnPage() {
               onClick={() => navigate('/account/billing')}
               className="rounded-md border border-white/15 px-3 py-2 text-xs font-headline font-bold text-on-surface hover:bg-white/5"
             >
-              Open Billing Page
+              Open Order History
             </button>
             <button
               onClick={() => navigate('/')}

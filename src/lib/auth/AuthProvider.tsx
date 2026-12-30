@@ -6,12 +6,6 @@ export interface Profile {
   id: string
   display_name: string | null
   avatar_url: string | null
-  tier: 'free' | 'pro'
-  subscription_status: string | null
-  subscription_end_at: string | null
-  subscription_plan: 'free' | 'monthly' | 'annual' | 'lifetime' | 'invite_trial' | null
-  invite_trial_code: string | null
-  invite_trial_used_at: string | null
 }
 
 interface AuthContextValue {
@@ -25,32 +19,21 @@ interface AuthContextValue {
     email: string,
     password: string,
     displayName: string,
-    inviteCode?: string,
   ) => Promise<void>
   signInWithMagicLink: (email: string) => Promise<{ error: string | null }>
   verifyEmailOtp: (email: string, token: string) => Promise<void>
   resendSignUpVerification: (email: string) => Promise<{ error: string | null }>
   signOut: () => Promise<void>
-  refreshProfile: () => Promise<void>
 }
 
 const AuthContext = createContext<AuthContextValue | null>(null)
-const PROFILE_SELECT =
-  'id, display_name, avatar_url, tier, subscription_status, subscription_end_at, subscription_plan, invite_trial_code, invite_trial_used_at'
+const PROFILE_SELECT = 'id, display_name, avatar_url'
 
 export function AuthProvider({ children }: { children: ReactNode }) {
   const [session, setSession] = useState<Session | null>(null)
   const [profile, setProfile] = useState<Profile | null>(null)
   const [loading, setLoading] = useState(true)
   const userId = session?.user?.id ?? null
-
-  async function syncMembershipState() {
-    try {
-      await supabase.rpc('refresh_my_membership')
-    } catch {
-      // noop: app still works from currently persisted profile state.
-    }
-  }
 
   async function loadProfileByUserId(uid: string): Promise<Profile | null> {
     const { data, error } = await supabase
@@ -85,15 +68,8 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         return
       }
       try {
-        // Fast path: read current profile first so UI tier updates immediately.
         const current = await loadProfileByUserId(userId)
         if (!cancelled) setProfile(current)
-
-        // Slow path: refresh membership state in background, then reconcile profile.
-        await syncMembershipState()
-        const refreshed = await loadProfileByUserId(userId)
-        if (cancelled) return
-        if (refreshed) setProfile(refreshed)
       } catch {
         if (!cancelled) setProfile(null)
       }
@@ -139,8 +115,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       const { error } = await supabase.auth.signInWithPassword({ email, password })
       if (error) throw new Error(error.message)
     },
-    signUpWithEmail: async (email, password, displayName, inviteCode) => {
-      const normalizedInviteCode = inviteCode?.trim()
+    signUpWithEmail: async (email, password, displayName) => {
       const { error } = await supabase.auth.signUp({
         email,
         password,
@@ -149,7 +124,6 @@ export function AuthProvider({ children }: { children: ReactNode }) {
           data: {
             full_name: displayName,
             name: displayName,
-            invite_code: normalizedInviteCode || undefined,
           },
         },
       })
@@ -198,18 +172,6 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         console.warn('[trailsnap] local sign out error:', localSignOut.error.message)
       }
       console.log('[trailsnap] signOut end')
-    },
-    refreshProfile: async () => {
-      const user = session?.user ?? null
-      if (!user) {
-        setProfile(null)
-        return
-      }
-      const current = await loadProfileByUserId(user.id)
-      setProfile(current)
-      await syncMembershipState()
-      const refreshed = await loadProfileByUserId(user.id)
-      setProfile(refreshed)
     },
   }
 
