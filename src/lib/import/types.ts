@@ -11,6 +11,8 @@ export interface ProviderActivitySummary {
   id: string
   title: string
   startTime: string
+  localDate?: string | null
+  indoor?: boolean | null
   distanceM: number
   durationS: number
   type: string

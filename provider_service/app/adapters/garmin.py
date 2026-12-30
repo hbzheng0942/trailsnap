@@ -5,11 +5,11 @@ import base64
 import json
 import random
 import time
-from datetime import datetime, timezone
 from typing import Any
 
 from curl_cffi import requests as cffi_requests
 
+from .activity_metadata import indoor_flag, local_day
 from .common import DownloadFile, ProviderError, normalize_download_file
 
 # ── Mobile SSO 常量 ──
@@ -279,16 +279,19 @@ class GarminProvider:
                 if not activity_id:
                     continue
                 distance = float(row.get("distance") or 0)
-                if distance <= 0:
+                duration_s = float(row.get("duration") or 0)
+                if distance < 0 or (distance == 0 and duration_s <= 0):
                     continue
-                start_time = row.get("startTimeGMT") or row.get("startTimeLocal") or datetime.now(timezone.utc).isoformat()
+                start_time = row.get("startTimeGMT") or row.get("startTimeLocal") or ""
                 items.append(
                     {
                         "id": str(activity_id),
                         "title": row.get("activityName") or row.get("activityType", {}).get("typeKey") or f"Garmin {activity_id}",
                         "startTime": start_time,
-                        "distanceM": float(row.get("distance") or 0),
-                        "durationS": float(row.get("duration") or 0),
+                        "localDate": local_day(row.get("startTimeLocal")),
+                        "indoor": indoor_flag(row),
+                        "distanceM": distance,
+                        "durationS": duration_s,
                         "type": str(row.get("activityType", {}).get("typeKey") or "other"),
                     }
                 )

@@ -29,6 +29,8 @@ class ProviderActivitySummary(BaseModel):
   id: str
   title: str
   startTime: str
+  localDate: str | None = None
+  indoor: bool | None = None
   distanceM: float
   durationS: float
   type: str

@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useState } from 'react'
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { useFileUpload } from '../../hooks/useFileUpload'
 import { useStore } from '../../store'
 import { useAuth } from '../../lib/auth/AuthProvider'
@@ -12,7 +12,8 @@ import {
   refreshStravaToken,
 } from '../../lib/import/client'
 import { clearCredentials, loadSavedCredentials, saveCredentials } from '../../lib/import/credentials'
-import type { ProviderActivitySummary, ProviderId, ProviderStatus } from '../../lib/import/types'
+import { ProviderActivityPicker } from './ProviderActivityPicker'
+import type { ProviderListResponse, ProviderId, ProviderStatus } from '../../lib/import/types'
 
 type Step = 'source' | 'auth' | 'activities'
 
@@ -51,17 +52,6 @@ interface ThirdPartyImportDialogProps {
   onClose: () => void
   onSingleSuccess: () => void
   onMultiSuccess: () => void
-}
-
-function fmtDistance(meters: number) {
-  return `${(meters / 1000).toFixed(2)} km`
-}
-
-function fmtDuration(seconds: number) {
-  const h = Math.floor(seconds / 3600)
-  const m = Math.floor((seconds % 3600) / 60)
-  if (h > 0) return `${h}h ${m}m`
-  return `${m}m`
 }
 
 function randomState() {
@@ -162,7 +152,7 @@ export function ThirdPartyImportDialog({
   const { user } = useAuth()
   const uploadMode = useStore((s) => s.uploadMode)
   const setAuthGateOpen = useStore((s) => s.setAuthGateOpen)
-  const { handleFile, handleFiles } = useFileUpload({ onSuccess: onSingleSuccess, onMultiSuccess })
+  const { handleFile, handleFiles } = useFileUpload({ onSuccess: onSingleSuccess, onMultiSuccess, source: 'platform_import' })
 
   const [step, setStep] = useState<Step>('source')
   const [selectedProvider, setSelectedProvider] = useState<ProviderId | null>(null)
@@ -177,9 +167,10 @@ export function ThirdPartyImportDialog({
   const [password, setPassword] = useState('')
   const [rememberCredential, setRememberCredential] = useState(false)
   const [acceptedNotice, setAcceptedNotice] = useState(false)
-  const [activities, setActivities] = useState<ProviderActivitySummary[]>([])
-  const [selectedIds, setSelectedIds] = useState<string[]>([])
-  const [nextCursor, setNextCursor] = useState<string | null>(null)
+  const [initialPage, setInitialPage] = useState<ProviderListResponse | null>(null)
+  const [downloadCount, setDownloadCount] = useState(0)
+  const download = useRef<AbortController | null>(null)
+  useEffect(() => () => download.current?.abort(), [open])
   const [loading, setLoading] = useState(false)
   const [error, setError] = useState<string | null>(null)
   const [errorCode, setErrorCode] = useState<string | null>(null)
@@ -200,23 +191,13 @@ export function ThirdPartyImportDialog({
       ),
   )
   const autofillSectionToken = (selectedProvider ?? 'provider').replace(/[^a-z0-9]/gi, '')
-  const activityIds = useMemo(() => activities.map((a) => a.id), [activities])
-  const isAllSelected = useMemo(
-    () =>
-      uploadMode === 'multi' &&
-      activityIds.length > 0 &&
-      activityIds.every((id) => selectedIds.includes(id)),
-    [activityIds, selectedIds, uploadMode],
-  )
 
   useEffect(() => {
     if (!open) return
     setStep('source')
     setError(null)
     setErrorCode(null)
-    setActivities([])
-    setSelectedIds([])
-    setNextCursor(null)
+    setInitialPage(null)
   }, [open])
 
   useEffect(() => {
@@ -241,15 +222,12 @@ export function ThirdPartyImportDialog({
     }))
   }, [])
 
-  const loadActivities = useCallback(async (provider: ProviderId, cursor?: string | null) => {
+  const loadActivities = useCallback(async (provider: ProviderId) => {
     setLoading(true)
     setError(null)
     setErrorCode(null)
     try {
-      const data = await listProviderActivities(provider, cursor)
-      setActivities((prev) => (cursor ? [...prev, ...data.items] : data.items))
-      setNextCursor(data.nextCursor)
-      if (!cursor) setSelectedIds([])
+      setInitialPage(await listProviderActivities(provider))
       setStep('activities')
       setStatusByProvider((s) => ({ ...s, [provider]: 'ready' }))
     } catch (err) {
@@ -347,25 +325,7 @@ export function ThirdPartyImportDialog({
     }
   }
 
-  function toggleSelection(id: string) {
-    if (uploadMode === 'single') {
-      setSelectedIds([id])
-      return
-    }
-    setSelectedIds((prev) => (prev.includes(id) ? prev.filter((x) => x !== id) : [...prev, id]))
-  }
-
-  function selectAllActivities() {
-    if (uploadMode !== 'multi') return
-    setSelectedIds(activityIds)
-  }
-
-  function clearAllActivities() {
-    if (uploadMode !== 'multi') return
-    setSelectedIds([])
-  }
-
-  async function importSelected() {
+  async function importSelected(selectedIds: string[]) {
     if (!selectedProvider) return
     if (selectedIds.length === 0) {
       setError('Please select at least one activity.')
@@ -379,32 +339,41 @@ export function ThirdPartyImportDialog({
     setLoading(true)
     setError(null)
     setErrorCode(null)
+    setDownloadCount(0)
+    const controller = new AbortController()
+    download.current = controller
     const files: File[] = []
-    const failed: Array<{ id: string; reason: string }> = []
-
-    for (const id of selectedIds) {
-      try {
-        const file = await downloadProviderActivityFile(selectedProvider, id)
-        files.push(file)
-      } catch (err) {
-        failed.push({
-          id,
-          reason: err instanceof Error ? err.message : 'download failed',
-        })
+    let firstFailure = ''
+    try {
+      for (const [index, id] of selectedIds.entries()) {
+        try {
+          const file = await downloadProviderActivityFile(selectedProvider, id, controller.signal)
+          files.push(file)
+        } catch (err) {
+          if (controller.signal.aborted) return
+          firstFailure ||= err instanceof Error ? err.message : '下载失败'
+          if (err instanceof ProviderApiError && ['rate_limited', 'auth_required', 'not_authenticated'].includes(err.code)) {
+            break
+          }
+        }
+        if (controller.signal.aborted) return
+        setDownloadCount(index + 1)
       }
-    }
+      if (!files.length) {
+        setError(firstFailure || '下载失败，请重试。')
+        return
+      }
+      if (files.length < selectedIds.length && !window.confirm(
+        `已下载 ${files.length} / ${selectedIds.length} 条。部分活动未下载（${firstFailure}）。继续导入已下载的活动？`,
+      )) return
 
-    if (files.length === 0) {
+      if (uploadMode === 'single') await handleFile(files[0])
+      else await handleFiles(files)
+      onClose()
+    } finally {
       setLoading(false)
-      setError(failed.length > 0 ? `All selected activities failed: ${failed[0].reason}` : 'Import failed.')
-      return
+      download.current = null
     }
-
-    if (uploadMode === 'single') await handleFile(files[0])
-    else await handleFiles(files)
-
-    setLoading(false)
-    onClose()
   }
 
   if (!open) return null
@@ -429,7 +398,7 @@ export function ThirdPartyImportDialog({
           </button>
         </div>
 
-        <div className="px-5 py-4 max-h-[75vh] overflow-y-auto">
+        <div className="px-4 sm:px-5 py-4 max-h-[calc(100dvh-6rem)] overflow-y-auto">
           {step === 'source' && (
             <div className="space-y-2">
               {PROVIDERS.map((provider) => (
@@ -569,82 +538,16 @@ export function ThirdPartyImportDialog({
             </div>
           )}
 
-          {step === 'activities' && providerMeta && (
-            <div className="space-y-4">
-              <div className="flex items-center justify-between">
-                <div>
-                  <h3 className="font-headline text-lg font-bold text-on-surface">{providerMeta.label} 活动列表</h3>
-                  <p className="text-xs text-on-surface-variant">
-                    {uploadMode === 'single' ? 'Single mode: choose 1 activity' : 'Multi mode: choose multiple activities'}
-                  </p>
-                </div>
-                <div className="flex items-center gap-2">
-                  {uploadMode === 'multi' && (
-                    <button
-                      type="button"
-                      onClick={isAllSelected ? clearAllActivities : selectAllActivities}
-                      disabled={loading || activityIds.length === 0}
-                      className="text-xs px-3 py-1.5 rounded-md border border-white/15 text-on-surface-variant hover:text-on-surface disabled:opacity-50"
-                    >
-                      {isAllSelected ? '全不选' : '全选'}
-                    </button>
-                  )}
-                  <button
-                    type="button"
-                    onClick={() => loadActivities(providerMeta.id)}
-                    disabled={loading}
-                    className="text-xs px-3 py-1.5 rounded-md border border-white/15 text-on-surface-variant hover:text-on-surface"
-                  >
-                    Refresh
-                  </button>
-                </div>
-              </div>
-
-              <div className="space-y-2 max-h-[340px] overflow-y-auto">
-                {activities.map((a) => (
-                  <button
-                    key={a.id}
-                    type="button"
-                    onClick={() => toggleSelection(a.id)}
-                    className={`w-full rounded-lg border px-3 py-2.5 text-left transition-colors ${
-                      selectedIds.includes(a.id)
-                        ? 'border-primary bg-primary/10'
-                        : 'border-white/10 bg-surface-container hover:border-primary/40'
-                    }`}
-                  >
-                    <div className="flex items-center justify-between gap-2">
-                      <div>
-                        <p className="font-headline text-sm font-bold text-on-surface truncate">{a.title}</p>
-                        <p className="text-xs text-on-surface-variant">
-                          {new Date(a.startTime).toLocaleDateString()} · {fmtDuration(a.durationS)}
-                        </p>
-                      </div>
-                      <p className="text-sm font-headline text-primary">{fmtDistance(a.distanceM)}</p>
-                    </div>
-                  </button>
-                ))}
-              </div>
-
-              {nextCursor && (
-                <button
-                  type="button"
-                  onClick={() => loadActivities(providerMeta.id, nextCursor)}
-                  disabled={loading}
-                  className="w-full px-4 py-2.5 rounded-lg border border-white/10 text-on-surface-variant hover:text-on-surface"
-                >
-                  {loading ? 'Loading…' : 'Load more'}
-                </button>
-              )}
-
-              <button
-                type="button"
-                onClick={importSelected}
-                disabled={loading || selectedIds.length === 0}
-                className="w-full px-4 py-3 rounded-lg bg-primary text-on-primary font-headline font-bold hover:brightness-110 transition-all disabled:opacity-50"
-              >
-                {loading ? 'Importing...' : `Import ${selectedIds.length} activity(s)`}
-              </button>
-            </div>
+          {step === 'activities' && providerMeta && initialPage && (
+            <ProviderActivityPicker
+              provider={providerMeta.id}
+              label={providerMeta.label}
+              initialPage={initialPage}
+              multi={uploadMode === 'multi'}
+              importing={loading}
+              downloadCount={downloadCount}
+              onImport={importSelected}
+            />
           )}
 
           {error && (

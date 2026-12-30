@@ -9,6 +9,7 @@ import gpxpy.gpx
 import httpx
 
 from ..config import settings
+from .activity_metadata import indoor_flag, local_day
 from .common import normalize_download_file
 
 STRAVA_API = "https://www.strava.com/api/v3"
@@ -107,15 +108,18 @@ async def list_activities(session: dict, cursor: str | None) -> tuple[list[dict]
   items = []
   for r in rows:
     distance_m = float(r.get("distance") or 0)
-    if distance_m <= 0:
+    duration_s = float(r.get("moving_time") or 0)
+    if distance_m < 0 or (distance_m == 0 and duration_s <= 0):
       continue
     items.append(
       {
         "id": str(r["id"]),
         "title": r.get("name") or f"Strava Activity {r['id']}",
-        "startTime": r.get("start_date") or datetime.now(timezone.utc).isoformat(),
+        "startTime": r.get("start_date") or "",
+        "localDate": local_day(r.get("start_date_local")),
+        "indoor": indoor_flag(r),
         "distanceM": distance_m,
-        "durationS": float(r.get("moving_time") or 0),
+        "durationS": duration_s,
         "type": str(r.get("sport_type") or r.get("type") or "other"),
       }
     )

@@ -9,13 +9,14 @@ from urllib.parse import urlparse, parse_qs
 import httpx
 
 from ..config import settings
+from .activity_metadata import indoor_flag, local_day
 from .common import DownloadFile, ProviderError, normalize_download_file, parse_headers
 
 
 def _to_iso(value: Any) -> str:
   s = str(value or "").strip()
   if not s:
-    return datetime.now(timezone.utc).isoformat()
+    return ""
   if s.isdigit() and len(s) == 8:
     try:
       return datetime.strptime(s, "%Y%m%d").replace(tzinfo=timezone.utc).isoformat()
@@ -256,16 +257,19 @@ class CorosProvider:
         continue
       sport_type = _to_int(row.get("sportType") or row.get("type"), 200)
       distance_m = _parse_distance_m(row)
-      if distance_m <= 0:
+      duration_s = _to_float(row.get("totalTime") or row.get("workoutTime"), 0)
+      if distance_m < 0 or (distance_m == 0 and duration_s <= 0):
         continue
       items.append(
         {
           "id": label_id,
           "title": str(row.get("name") or row.get("title") or f"COROS {label_id}"),
           "startTime": _to_iso(row.get("date") or row.get("startTime")),
+          "localDate": local_day(row.get("date") or row.get("startTimeLocal")),
+          "indoor": indoor_flag(row),
           "distanceM": distance_m,
-          "durationS": _to_float(row.get("totalTime") or row.get("workoutTime"), 0),
-          "type": str(sport_type),
+          "durationS": duration_s,
+          "type": str(row.get("sportType") or row.get("type") or "other"),
         }
       )
       meta[label_id] = {"sportType": sport_type}

@@ -44,7 +44,8 @@ async function apiFetchWithBase(baseUrl: string, path: string, init: RequestInit
   let res: Response
   try {
     res = await fetch(`${baseUrl}${path}`, { ...init, headers })
-  } catch {
+  } catch (err) {
+    if (init.signal?.aborted) throw err
     throw new ProviderApiError(`Provider API unreachable (${baseUrl}).`, 'network_error', true)
   }
 
@@ -101,6 +102,7 @@ async function apiFetchForProvider(provider: ProviderId, path: string, init: Req
   try {
     return await apiFetchWithBase(first, path, init)
   } catch (err) {
+    if (init.signal?.aborted) throw err
     const known = err instanceof ProviderApiError ? err : new ProviderApiError('Unexpected provider error.')
     // Cloud 429 -> always try local bridge fallback once.
     // Local network failure -> try cloud fallback once.
@@ -221,10 +223,11 @@ export async function loginProvider(
 export async function listProviderActivities(
   provider: ProviderId,
   cursor?: string | null,
+  signal?: AbortSignal,
 ): Promise<ProviderListResponse> {
   const query = new URLSearchParams()
   if (cursor) query.set('cursor', cursor)
-  const res = await apiFetchForProvider(provider, `/providers/${provider}/activities${query.size ? `?${query.toString()}` : ''}`)
+  const res = await apiFetchForProvider(provider, `/providers/${provider}/activities${query.size ? `?${query.toString()}` : ''}`, { signal })
   const data = (await res.json()) as ProviderListResponse
   return {
     items: data.items ?? [],
@@ -235,8 +238,9 @@ export async function listProviderActivities(
 export async function downloadProviderActivityFile(
   provider: ProviderId,
   activityId: string,
+  signal?: AbortSignal,
 ): Promise<File> {
-  const res = await apiFetchForProvider(provider, `/providers/${provider}/activities/${encodeURIComponent(activityId)}/file`)
+  const res = await apiFetchForProvider(provider, `/providers/${provider}/activities/${encodeURIComponent(activityId)}/file`, { signal })
   const blob = await res.blob()
   const filename = await normalizeImportedFilename(blob, res.headers.get('content-disposition'), `${provider}-${activityId}`)
   return new File([blob], filename, { type: blob.type || 'application/octet-stream' })

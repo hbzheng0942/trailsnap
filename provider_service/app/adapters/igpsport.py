@@ -6,6 +6,7 @@ from typing import Any
 import httpx
 
 from ..config import settings
+from .activity_metadata import indoor_flag, local_day
 from .common import DownloadFile, ProviderError, normalize_download_file, parse_headers
 
 
@@ -17,7 +18,7 @@ def _to_iso(value: Any) -> str:
     return datetime.fromtimestamp(ts, tz=timezone.utc).isoformat()
   s = str(value or "").strip()
   if not s:
-    return datetime.now(timezone.utc).isoformat()
+    return ""
   for fmt in ("%Y.%m.%d", "%Y-%m-%d", "%Y-%m-%d %H:%M:%S"):
     try:
       return datetime.strptime(s, fmt).replace(tzinfo=timezone.utc).isoformat()
@@ -93,16 +94,19 @@ class IGPSportProvider:
       if not ride_id:
         continue
       distance_m = float(row.get("rideDistance") or row.get("distance") or 0)
-      if distance_m <= 0:
+      duration_s = float(row.get("totalMovingTime") or row.get("duration") or 0)
+      if distance_m < 0 or (distance_m == 0 and duration_s <= 0):
         continue
       items.append(
         {
           "id": ride_id,
           "title": str(row.get("title") or row.get("activityName") or f"iGPSPORT {ride_id}"),
           "startTime": _to_iso(row.get("startTime") or row.get("start_time")),
+          "localDate": local_day(row.get("startTimeLocal") or row.get("startTime") or row.get("start_time")),
+          "indoor": indoor_flag(row),
           "distanceM": distance_m,
-          "durationS": float(row.get("totalMovingTime") or row.get("duration") or 0),
-          "type": str(row.get("type") or row.get("sportType") or "ride"),
+          "durationS": duration_s,
+          "type": str(row.get("sportType") or row.get("type") or "other"),
         }
       )
       ride_meta[ride_id] = {"rideId": ride_id}
